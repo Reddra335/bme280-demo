@@ -1,0 +1,15 @@
+# Binary hasil build lokal
+app
+app.exe
+*.exe
+*.test
+*.out
+
+# Environment variables (jika nanti pakai .env lokal)
+.env
+.env.*
+
+# Folder bawaan OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

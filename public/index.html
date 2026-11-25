@@ -1,0 +1,1705 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BME280 SRE Telemetry & Observability Console</title>
+
+    <!-- Library untuk export Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <style>
+      :root {
+        --bg: #0b0f14;
+        --surface: #121821;
+        --surface-hover: #18202c;
+        --border: #1f2937;
+        --text: #e5e7eb;
+        --muted: #8b949e;
+        --primary: #14b8a6;
+        --primary-soft: rgba(20, 184, 166, 0.14);
+        --humidity: #38bdf8;
+        --pressure: #f59e0b;
+        --success: #22c55e;
+        --warning: #eab308;
+        --danger: #ef4444;
+        --sidebar-width: 250px;
+        --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+        --sans:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--sans);
+        background: var(--bg);
+        color: var(--text);
+        overflow-x: hidden;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+
+      @keyframes pulseDot {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.45;
+          transform: scale(1.35);
+        }
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .layout {
+        display: flex;
+        min-height: 100vh;
+      }
+
+      /* SIDEBAR */
+      .sidebar {
+        width: var(--sidebar-width);
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+        padding: 24px 16px;
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 8px;
+        margin-bottom: 32px;
+      }
+
+      .brand-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: var(--primary-soft);
+        border: 1px solid rgba(20, 184, 166, 0.35);
+        color: var(--primary);
+        display: grid;
+        place-items: center;
+        font-family: var(--mono);
+        font-size: 15px;
+        font-weight: 700;
+      }
+
+      .brand-name {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+      }
+
+      .brand-subtitle {
+        color: var(--muted);
+        font-size: 11px;
+        font-family: var(--mono);
+        margin-top: 3px;
+      }
+
+      .menu-label {
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 1.2px;
+        padding: 0 10px;
+        margin-bottom: 10px;
+      }
+
+      .nav-menu {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .nav-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 12px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+        text-align: left;
+        cursor: pointer;
+        font-size: 13px;
+        transition: 0.2s;
+      }
+
+      .nav-item:hover {
+        background: var(--surface-hover);
+        color: var(--text);
+      }
+
+      .nav-item.active {
+        background: var(--primary-soft);
+        border-color: rgba(20, 184, 166, 0.28);
+        color: var(--primary);
+        font-weight: 600;
+      }
+
+      .nav-icon {
+        width: 18px;
+        text-align: center;
+        font-family: var(--mono);
+      }
+
+      .sidebar-footer {
+        border-top: 1px solid var(--border);
+        padding: 16px 8px 0;
+        font-size: 11px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .sidebar-footer strong {
+        color: var(--text);
+        display: block;
+        font-size: 12px;
+      }
+
+      .stack-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 8px;
+      }
+
+      .tag {
+        font-family: var(--mono);
+        font-size: 10px;
+        padding: 3px 7px;
+        border-radius: 5px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--muted);
+      }
+
+      /* MAIN */
+      .main {
+        width: calc(100% - var(--sidebar-width));
+        margin-left: var(--sidebar-width);
+        padding: 28px 34px;
+      }
+
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .page-title {
+        font-size: 21px;
+        font-weight: 700;
+      }
+
+      .page-description {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 5px;
+      }
+
+      .status-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        font-family: var(--mono);
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+
+      .pill.online .dot {
+        background: var(--success);
+        animation: pulseDot 2s infinite;
+      }
+
+      .pill.offline .dot {
+        background: var(--danger);
+      }
+
+      .pill.sim .dot {
+        background: var(--warning);
+      }
+
+      /* SRE HEALTH STRIP */
+      .sre-strip {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+
+      .sre-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .sre-label {
+        font-size: 11px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+      }
+
+      .sre-val {
+        font-family: var(--mono);
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--text);
+      }
+
+      .sre-sub {
+        font-size: 11px;
+        color: var(--muted);
+        font-family: var(--mono);
+      }
+
+      /* PAGE */
+      .page {
+        display: none;
+      }
+
+      .page.active {
+        display: block;
+        animation: fadeIn 0.3s ease;
+      }
+
+      .section-heading {
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        color: var(--muted);
+        margin-bottom: 14px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 22px;
+      }
+
+      .card-label {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+
+      /* METRIC CARDS */
+      .sensor-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+
+      .metric-card {
+        min-height: 195px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .metric-value {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 10px 0 18px;
+      }
+
+      .metric-value strong {
+        font-family: var(--mono);
+        font-size: 42px;
+        font-weight: 700;
+        letter-spacing: -1px;
+      }
+
+      .metric-value span {
+        font-family: var(--mono);
+        font-size: 15px;
+        color: var(--muted);
+      }
+
+      .gauge-track {
+        height: 8px;
+        background: var(--bg);
+        border-radius: 20px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+
+      .gauge-fill {
+        width: 0%;
+        height: 100%;
+        background: var(--primary);
+        border-radius: 20px;
+        transition: width 0.4s ease;
+      }
+
+      .gauge-fill.humidity {
+        background: var(--humidity);
+      }
+
+      .gauge-fill.pressure {
+        background: var(--pressure);
+      }
+
+      .gauge-caption {
+        display: flex;
+        justify-content: space-between;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 11px;
+        margin-top: 8px;
+      }
+
+      .info-strip {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+
+      .info-item {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .info-item span {
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .info-item strong {
+        font-family: var(--mono);
+        font-size: 13.5px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      /* CHARTS */
+      .charts-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .chart-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .chart-title {
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .chart-unit {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .chart-wrapper {
+        width: 100%;
+        min-height: 230px;
+      }
+
+      .chart-wrapper svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+      }
+
+      .chart-empty {
+        min-height: 190px;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      /* FILTER & BUTTONS */
+      .filter-bar {
+        display: flex;
+        align-items: end;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .filter-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .filter-group label {
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .filter-group input,
+      .filter-group select {
+        min-width: 155px;
+        height: 38px;
+        padding: 0 11px;
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        outline: none;
+        color-scheme: dark;
+      }
+
+      .filter-group input:focus,
+      .filter-group select:focus {
+        border-color: var(--primary);
+      }
+
+      .btn {
+        height: 38px;
+        padding: 0 16px;
+        border: none;
+        border-radius: 7px;
+        background: var(--primary);
+        color: #06201e;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+
+      .btn:hover {
+        opacity: 0.9;
+      }
+
+      .btn-secondary {
+        background: var(--surface-hover);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+
+      /* TABLE */
+      .table-card {
+        padding: 0;
+        overflow: hidden;
+      }
+
+      .table-scroll {
+        width: 100%;
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        white-space: nowrap;
+      }
+
+      thead {
+        background: #0f151d;
+      }
+
+      th {
+        text-align: left;
+        padding: 14px 18px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      td {
+        padding: 13px 18px;
+        border-top: 1px solid var(--border);
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+
+      .temp-cell {
+        color: var(--primary);
+        font-weight: 700;
+      }
+
+      .hum-cell {
+        color: var(--humidity);
+        font-weight: 700;
+      }
+
+      .press-cell {
+        color: var(--pressure);
+        font-weight: 700;
+      }
+
+      .empty-row {
+        text-align: center;
+        color: var(--muted);
+        padding: 28px;
+        font-family: var(--sans);
+      }
+
+      .table-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+
+      .pagination {
+        display: flex;
+        gap: 7px;
+      }
+
+      .pagination button {
+        padding: 6px 11px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .pagination button:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      /* ARCHITECTURE & SRE NOTES */
+      .arch-box {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 16px;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--primary);
+        overflow-x: auto;
+        margin: 14px 0 18px;
+      }
+
+      .arch-list {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+      }
+
+      .arch-item {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 14px;
+      }
+
+      .arch-item h3 {
+        font-size: 13px;
+        margin-bottom: 6px;
+        color: var(--text);
+      }
+
+      .arch-item p {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      /* EXPORT */
+      .export-card {
+        max-width: 650px;
+      }
+
+      .export-card h2 {
+        font-size: 16px;
+        margin-bottom: 8px;
+      }
+
+      .export-card p {
+        color: var(--muted);
+        font-size: 12.5px;
+        line-height: 1.6;
+        margin-bottom: 20px;
+      }
+
+      .export-filters {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+      }
+
+      /* TOAST */
+      .toast {
+        position: fixed;
+        right: 22px;
+        bottom: 22px;
+        z-index: 20;
+        background: var(--surface-hover);
+        border: 1px solid var(--primary);
+        color: var(--text);
+        padding: 12px 16px;
+        border-radius: 8px;
+        font-size: 12px;
+        opacity: 0;
+        transform: translateY(10px);
+        pointer-events: none;
+        transition: 0.25s;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      /* RESPONSIVE */
+      @media (max-width: 1100px) {
+        .sre-strip {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .sensor-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 850px) {
+        .layout {
+          display: block;
+        }
+
+        .sidebar {
+          position: relative;
+          width: 100%;
+          height: auto;
+          padding: 16px;
+          border-right: none;
+          border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+          margin-bottom: 14px;
+        }
+
+        .menu-label,
+        .sidebar-footer {
+          display: none;
+        }
+
+        .nav-menu {
+          flex-direction: row;
+          overflow-x: auto;
+        }
+
+        .nav-item {
+          width: auto;
+          min-width: max-content;
+          padding: 9px 12px;
+        }
+
+        .main {
+          width: 100%;
+          margin-left: 0;
+          padding: 20px 16px;
+        }
+
+        .info-strip,
+        .arch-list {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .sre-strip {
+          grid-template-columns: 1fr;
+        }
+        .metric-value strong {
+          font-size: 36px;
+        }
+        .filter-group,
+        .filter-group input,
+        .filter-group select {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="layout">
+      <!-- SIDEBAR -->
+      <aside class="sidebar">
+        <div>
+          <div class="brand">
+            <div class="brand-icon">R</div>
+            <div>
+              <div class="brand-name">Telemetry Console</div>
+              <div class="brand-subtitle">Go Fiber v3 • JS • POSTGRESQL</div>
+            </div>
+          </div>
+
+          <div class="menu-label">OBSERVABILITY</div>
+
+          <nav class="nav-menu">
+            <button class="nav-item active" data-page="monitor">
+              <span class="nav-icon">◉</span>
+              Live Telemetry
+            </button>
+
+            <button class="nav-item" data-page="chart">
+              <span class="nav-icon">⌁</span>
+              Time-Series Charts
+            </button>
+
+            <button class="nav-item" data-page="history">
+              <span class="nav-icon">▤</span>
+              Ring Buffer Logs
+            </button>
+
+            <button class="nav-item" data-page="export">
+              <span class="nav-icon">⇩</span>
+              Export Snapshot
+            </button>
+          </nav>
+        </div>
+
+        <div class="sidebar-footer">
+          <strong
+            >Aplikasi WEB IoT yang terhubung secara Realtime By Rendi
+            Damara</strong
+          >
+        </div>
+      </aside>
+
+      <!-- MAIN CONTENT -->
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <h1 class="page-title" id="pageTitle">Live Telemetry</h1>
+            <p class="page-description" id="pageDescription">
+              Aliran data lingkungan real-time dari node sensor BME280 via
+              WebSocket.
+            </p>
+          </div>
+
+          <div class="status-group">
+            <div class="pill sim" id="sourcePill">
+              <span class="dot"></span>
+              <span id="sourceText">Source: Checking...</span>
+            </div>
+
+            <div class="pill offline" id="connectionStatus">
+              <span class="dot"></span>
+              <span id="connectionText">WS Connecting...</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- SRE HEALTH METRICS BAR (/healthz) -->
+        <div class="sre-strip">
+          <div class="sre-card">
+            <span class="sre-label">Service Health (/healthz)</span>
+            <span class="sre-val" id="healthStatus">--</span>
+            <span class="sre-sub" id="healthFramework">fiber/v3 runtime</span>
+          </div>
+
+          <div class="sre-card">
+            <span class="sre-label">Process Uptime</span>
+            <span class="sre-val" id="healthUptime">0s</span>
+            <span class="sre-sub">From DB</span>
+          </div>
+
+          <div class="sre-card">
+            <span class="sre-label">Active WS Clients</span>
+            <span class="sre-val" id="healthClients">0</span>
+            <span class="sre-sub">Concurrent Subscribers</span>
+          </div>
+
+          <div class="sre-card">
+            <span class="sre-label">In-Memory Ring Buffer</span>
+            <span class="sre-val" id="healthBuffer">0 / 100</span>
+            <span class="sre-sub">Thread-Safe RWMutex RAM</span>
+          </div>
+        </div>
+
+        <!-- HALAMAN 1: LIVE TELEMETRY -->
+        <section class="page active" id="monitor">
+          <div class="section-heading">Sensor Metrics Stream</div>
+
+          <div class="sensor-grid">
+            <div class="card metric-card">
+              <div>
+                <div class="card-label">Ambient Temperature</div>
+                <div class="metric-value">
+                  <strong id="tempValue">--</strong>
+                  <span>°C</span>
+                </div>
+              </div>
+              <div>
+                <div class="gauge-track">
+                  <div class="gauge-fill" id="tempGauge"></div>
+                </div>
+                <div class="gauge-caption">
+                  <span>0 °C</span>
+                  <span>50 °C</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card metric-card">
+              <div>
+                <div class="card-label">Relative Humidity</div>
+                <div class="metric-value">
+                  <strong id="humValue">--</strong>
+                  <span>%</span>
+                </div>
+              </div>
+              <div>
+                <div class="gauge-track">
+                  <div class="gauge-fill humidity" id="humGauge"></div>
+                </div>
+                <div class="gauge-caption">
+                  <span>0 %</span>
+                  <span>100 %</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card metric-card">
+              <div>
+                <div class="card-label">Barometric Pressure</div>
+                <div class="metric-value">
+                  <strong id="pressValue">--</strong>
+                  <span>hPa</span>
+                </div>
+              </div>
+              <div>
+                <div class="gauge-track">
+                  <div class="gauge-fill pressure" id="pressGauge"></div>
+                </div>
+                <div class="gauge-caption">
+                  <span>300 hPa</span>
+                  <span>1100 hPa</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-label">Node & Stream Metadata</div>
+            <div class="info-strip">
+              <div class="info-item">
+                <span>WebSocket Stream</span>
+                <strong id="deviceStatus">Menunggu paket</strong>
+              </div>
+              <div class="info-item">
+                <span>Source Node ID</span>
+                <strong id="deviceId">-</strong>
+              </div>
+              <div class="info-item">
+                <span>Last Packet Timestamp</span>
+                <strong id="readingTime">-</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- HALAMAN 2: TIME-SERIES CHARTS -->
+        <section class="page" id="chart">
+          <div class="charts-stack">
+            <div class="card">
+              <div class="chart-header">
+                <div class="chart-title">
+                  Temperature Telemetry (Last 30 Samples)
+                </div>
+                <div class="chart-unit">Unit: °C</div>
+              </div>
+              <div class="chart-wrapper" id="tempChartContainer">
+                <div class="chart-empty">Menunggu data temperatur...</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="chart-header">
+                <div class="chart-title">
+                  Relative Humidity Telemetry (Last 30 Samples)
+                </div>
+                <div class="chart-unit">Unit: %</div>
+              </div>
+              <div class="chart-wrapper" id="humChartContainer">
+                <div class="chart-empty">Menunggu data kelembapan...</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="chart-header">
+                <div class="chart-title">
+                  Barometric Pressure Telemetry (Last 30 Samples)
+                </div>
+                <div class="chart-unit">Unit: hPa</div>
+              </div>
+              <div class="chart-wrapper" id="pressChartContainer">
+                <div class="chart-empty">Menunggu data tekanan udara...</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- HALAMAN 3: RING BUFFER LOGS -->
+        <section class="page" id="history">
+          <div class="section-heading">
+            In-Memory Ring Buffer Logs (Max 100)
+          </div>
+
+          <div class="filter-bar">
+            <div class="filter-group">
+              <label for="historyStart">Tanggal Mulai</label>
+              <input type="date" id="historyStart" />
+            </div>
+
+            <div class="filter-group">
+              <label for="historyEnd">Tanggal Akhir</label>
+              <input type="date" id="historyEnd" />
+            </div>
+
+            <div class="filter-group">
+              <label for="sortOrder">Urutkan Waktu</label>
+              <select id="sortOrder">
+                <option value="newest">Terbaru</option>
+                <option value="oldest">Terlama</option>
+              </select>
+            </div>
+
+            <button class="btn" id="filterButton">Filter</button>
+            <button class="btn btn-secondary" id="resetFilterButton">
+              Reset
+            </button>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>SEQ</th>
+                    <th>NODE ID</th>
+                    <th>TEMP (°C)</th>
+                    <th>HUMIDITY (%)</th>
+                    <th>PRESSURE (hPa)</th>
+                    <th>TIMESTAMP</th>
+                  </tr>
+                </thead>
+                <tbody id="historyBody">
+                  <tr>
+                    <td colspan="6" class="empty-row">
+                      Memuat buffer telemetri...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="table-footer">
+              <span id="historyInfo">Menampilkan 0 data</span>
+              <div class="pagination">
+                <button id="previousPage" disabled>Prev</button>
+                <button id="nextPage" disabled>Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- HALAMAN 4: SRE ARCHITECTURE -->
+
+        <!-- HALAMAN 5: EXPORT -->
+        <section class="page" id="export">
+          <div class="card export-card">
+            <h2>Export Ring Buffer Snapshot (.xlsx)</h2>
+            <p>
+              Unduh rekaman data telemetri sementara dari memori server ke dalam
+              spreadsheet Excel untuk keperluan audit atau analisis offline.
+            </p>
+
+            <div class="export-filters">
+              <div class="filter-group">
+                <label for="exportStart">Tanggal Mulai</label>
+                <input type="date" id="exportStart" />
+              </div>
+
+              <div class="filter-group">
+                <label for="exportEnd">Tanggal Akhir</label>
+                <input type="date" id="exportEnd" />
+              </div>
+            </div>
+
+            <button class="btn" id="exportButton">
+              Download Excel (.xlsx)
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const API = {
+        latest: "/api/bme280/terbaru",
+        history: "/api/bme280/riwayat",
+        health: "/healthz",
+        websocket: "/ws/bme280",
+      };
+
+      const RANGE = {
+        tempMin: 0,
+        tempMax: 50,
+        humMin: 0,
+        humMax: 100,
+        pressMin: 300,
+        pressMax: 1100,
+      };
+
+      const ROWS_PER_PAGE = 10;
+
+      let historyData = [];
+      let currentPage = 1;
+      let websocket = null;
+      let reconnectTimer = null;
+
+      function showToast(message) {
+        const toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 3000);
+      }
+
+      function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (char) => {
+          const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;",
+          };
+          return entities[char];
+        });
+      }
+
+      function normalizeData(row) {
+        if (!row || typeof row !== "object") return null;
+
+        const temperatur = Number(row.temperatur ?? row.temperature);
+        const kelembapan = Number(row.kelembapan ?? row.humidity);
+        const tekananUdara = Number(
+          row.tekananUdara ?? row.tekanan_udara ?? row.pressure,
+        );
+
+        if (
+          !Number.isFinite(temperatur) ||
+          !Number.isFinite(kelembapan) ||
+          !Number.isFinite(tekananUdara)
+        ) {
+          return null;
+        }
+
+        return {
+          id: row.id ?? "-",
+          device_id: row.device_id ?? row.deviceId ?? "bme280-node-01",
+          temperatur,
+          kelembapan,
+          tekananUdara,
+          dataDibuat:
+            row.dataDibuat ?? row.data_dibuat ?? new Date().toISOString(),
+        };
+      }
+
+      function formatDuration(totalSeconds) {
+        const sec = Number(totalSeconds) || 0;
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        if (h > 0) return `${h}h ${m}m ${s}s`;
+        if (m > 0) return `${m}m ${s}s`;
+        return `${s}s`;
+      }
+
+      function formatDateTime(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "-";
+        return new Intl.DateTimeFormat("id-ID", {
+          dateStyle: "medium",
+          timeStyle: "medium",
+        }).format(date);
+      }
+
+      function getLocalDate(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      }
+
+      function clampPercent(value, min, max) {
+        return Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+      }
+
+      function setConnection(online, message) {
+        const status = document.getElementById("connectionStatus");
+        status.classList.toggle("online", online);
+        status.classList.toggle("offline", !online);
+        document.getElementById("connectionText").textContent = message;
+        document.getElementById("deviceStatus").textContent = online
+          ? "Streaming Active (WSS/WS)"
+          : "Reconnecting...";
+      }
+
+      // ==========================================
+      // POLLING SRE HEALTH ENDPOINT (/healthz)
+      // ==========================================
+      async function pollHealth() {
+        try {
+          const res = await fetch(API.health);
+          if (!res.ok) throw new Error("Health check failed");
+          const health = await res.json();
+
+          document.getElementById("healthStatus").textContent = String(
+            health.status || "ok",
+          ).toUpperCase();
+          document.getElementById("healthStatus").style.color =
+            "var(--success)";
+          document.getElementById("healthFramework").textContent =
+            health.framework || "fiber/v3";
+          document.getElementById("healthUptime").textContent = formatDuration(
+            health.uptime_seconds,
+          );
+          document.getElementById("healthClients").textContent =
+            health.ws_clients ?? 0;
+          document.getElementById("healthBuffer").textContent = `${
+            health.buffer_items ?? 0
+          } / 100`;
+
+          const sourcePill = document.getElementById("sourcePill");
+          const sourceText = document.getElementById("sourceText");
+          if (health.mqtt_live) {
+            sourcePill.className = "pill online";
+            sourceText.textContent = "Source: Hardware MQTT";
+          } else {
+            sourcePill.className = "pill sim";
+            sourceText.textContent = "Source: Go, JS";
+          }
+        } catch (err) {
+          document.getElementById("healthStatus").textContent = "DEGRADED";
+          document.getElementById("healthStatus").style.color = "var(--danger)";
+        }
+      }
+
+      // ==========================================
+      // NAVIGASI HALAMAN
+      // ==========================================
+      const pageInfo = {
+        monitor: {
+          title: "Live Telemetry",
+          description: "Data Realtime.",
+        },
+        chart: {
+          title: "Time-Series Charts",
+          description: "Grafik dari history dan realtime.",
+        },
+        history: {
+          title: "Ring Buffer Logs",
+          description: "data realtime, dan history.",
+        },
+        architecture: {
+          title: "SRE Architecture",
+          description: "Desain arsitektur yang digunakan.",
+        },
+        export: {
+          title: "Export Snapshot",
+          description: "Unduh data ke Excel.",
+        },
+      };
+
+      document.querySelectorAll(".nav-item").forEach((button) => {
+        button.addEventListener("click", () => {
+          const target = button.dataset.page;
+
+          document
+            .querySelectorAll(".nav-item")
+            .forEach((item) => item.classList.remove("active"));
+          document
+            .querySelectorAll(".page")
+            .forEach((page) => page.classList.remove("active"));
+
+          button.classList.add("active");
+          document.getElementById(target).classList.add("active");
+          document.getElementById("pageTitle").textContent =
+            pageInfo[target].title;
+          document.getElementById("pageDescription").textContent =
+            pageInfo[target].description;
+
+          if (target === "chart") renderAllCharts();
+          if (target === "history") renderHistory();
+        });
+      });
+
+      // ==========================================
+      // UPDATE TELEMETRY & CHARTS
+      // ==========================================
+      function updateMonitoring(data) {
+        document.getElementById("tempValue").textContent =
+          data.temperatur.toFixed(2);
+        document.getElementById("humValue").textContent =
+          data.kelembapan.toFixed(2);
+        document.getElementById("pressValue").textContent =
+          data.tekananUdara.toFixed(2);
+
+        document.getElementById("deviceId").textContent = data.device_id;
+        document.getElementById("readingTime").textContent = formatDateTime(
+          data.dataDibuat,
+        );
+
+        document.getElementById("tempGauge").style.width = `${clampPercent(
+          data.temperatur,
+          RANGE.tempMin,
+          RANGE.tempMax,
+        )}%`;
+        document.getElementById("humGauge").style.width = `${clampPercent(
+          data.kelembapan,
+          RANGE.humMin,
+          RANGE.humMax,
+        )}%`;
+        document.getElementById("pressGauge").style.width = `${clampPercent(
+          data.tekananUdara,
+          RANGE.pressMin,
+          RANGE.pressMax,
+        )}%`;
+      }
+
+      function renderSingleChart({
+        containerId,
+        field,
+        color,
+        gradientId,
+        labelName,
+      }) {
+        const container = document.getElementById(containerId);
+        const data = [...historyData]
+          .sort((a, b) => new Date(a.dataDibuat) - new Date(b.dataDibuat))
+          .slice(-30);
+
+        if (data.length === 0) {
+          container.innerHTML = `<div class="chart-empty">Belum ada sampel ${escapeHTML(
+            labelName,
+          )}.</div>`;
+          return;
+        }
+
+        const width = 900;
+        const height = 240;
+        const left = 60;
+        const right = 24;
+        const top = 16;
+        const bottom = 42;
+        const chartWidth = width - left - right;
+        const chartHeight = height - top - bottom;
+
+        const values = data.map((item) => item[field]);
+        const rawMin = Math.min(...values);
+        const rawMax = Math.max(...values);
+        const spread = rawMax - rawMin;
+        const margin = spread === 0 ? 1 : spread * 0.2;
+        const minVal = rawMin - margin;
+        const maxVal = rawMax + margin;
+
+        const xPos = (i) =>
+          data.length === 1
+            ? left + chartWidth / 2
+            : left + (i / (data.length - 1)) * chartWidth;
+        const yPos = (val) =>
+          top +
+          chartHeight -
+          ((val - minVal) / (maxVal - minVal)) * chartHeight;
+
+        const points = data.map((item, idx) => ({
+          x: xPos(idx),
+          y: yPos(item[field]),
+          time: item.dataDibuat,
+        }));
+
+        const linePath = points
+          .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`)
+          .join(" ");
+        const areaPath = `${linePath} L ${
+          points[points.length - 1].x
+        } ${top + chartHeight} L ${points[0].x} ${top + chartHeight} Z`;
+
+        let gridLines = "";
+        const decimals = maxVal - minVal < 10 ? 1 : 0;
+        for (let i = 0; i <= 4; i++) {
+          const val = minVal + ((maxVal - minVal) / 4) * i;
+          const y = yPos(val);
+          gridLines += `
+            <line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" stroke="#1f2937" stroke-width="1" />
+            <text x="${left - 10}" y="${y + 4}" text-anchor="end" fill="#8b949e" font-size="11" font-family="monospace">${val.toFixed(
+              decimals,
+            )}</text>
+          `;
+        }
+
+        let timeLabels = "";
+        const labelCount = Math.min(5, points.length);
+        for (let i = 0; i < labelCount; i++) {
+          const idx =
+            labelCount === 1
+              ? 0
+              : Math.round((i / (labelCount - 1)) * (points.length - 1));
+          const p = points[idx];
+          const d = new Date(p.time);
+          const lbl = Number.isNaN(d.getTime())
+            ? ""
+            : d.toLocaleTimeString("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              });
+          timeLabels += `<text x="${p.x}" y="${
+            height - 12
+          }" text-anchor="middle" fill="#8b949e" font-size="11" font-family="monospace">${lbl}</text>`;
+        }
+
+        const circles = points
+          .map(
+            (p) =>
+              `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${color}" stroke="#121821" stroke-width="2" />`,
+          )
+          .join("");
+
+        container.innerHTML = `
+          <svg viewBox="0 0 ${width} ${height}">
+            <defs>
+              <linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${color}" stop-opacity="0.28" />
+                <stop offset="100%" stop-color="${color}" stop-opacity="0.01" />
+              </linearGradient>
+            </defs>
+            ${gridLines}
+            <path d="${areaPath}" fill="url(#${gradientId})" />
+            <path d="${linePath}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            ${circles}
+            ${timeLabels}
+          </svg>
+        `;
+      }
+
+      function renderAllCharts() {
+        renderSingleChart({
+          containerId: "tempChartContainer",
+          field: "temperatur",
+          color: "#14b8a6",
+          gradientId: "tempGrad",
+          labelName: "temperatur",
+        });
+        renderSingleChart({
+          containerId: "humChartContainer",
+          field: "kelembapan",
+          color: "#38bdf8",
+          gradientId: "humGrad",
+          labelName: "kelembapan",
+        });
+        renderSingleChart({
+          containerId: "pressChartContainer",
+          field: "tekananUdara",
+          color: "#f59e0b",
+          gradientId: "pressGrad",
+          labelName: "tekanan udara",
+        });
+      }
+
+      // ==========================================
+      // HISTORY & EXPORT
+      // ==========================================
+      function getFilteredHistory() {
+        let result = [...historyData];
+        const start = document.getElementById("historyStart").value;
+        const end = document.getElementById("historyEnd").value;
+
+        if (start) {
+          result = result.filter(
+            (item) => getLocalDate(item.dataDibuat) >= start,
+          );
+        }
+        if (end) {
+          result = result.filter(
+            (item) => getLocalDate(item.dataDibuat) <= end,
+          );
+        }
+
+        result.sort((a, b) => new Date(b.dataDibuat) - new Date(a.dataDibuat));
+        const numbered = result.map((item, idx) => ({ ...item, no: idx + 1 }));
+
+        if (document.getElementById("sortOrder").value === "oldest") {
+          numbered.reverse();
+        }
+        return numbered;
+      }
+
+      function renderHistory() {
+        const body = document.getElementById("historyBody");
+        const filtered = getFilteredHistory();
+        const totalPages = Math.max(
+          1,
+          Math.ceil(filtered.length / ROWS_PER_PAGE),
+        );
+        currentPage = Math.min(currentPage, totalPages);
+
+        const startIdx = (currentPage - 1) * ROWS_PER_PAGE;
+        const pageData = filtered.slice(startIdx, startIdx + ROWS_PER_PAGE);
+
+        if (pageData.length === 0) {
+          body.innerHTML = `<tr><td colspan="6" class="empty-row">Belum ada data di ring buffer.</td></tr>`;
+        } else {
+          body.innerHTML = pageData
+            .map(
+              (item) => `
+              <tr>
+                <td>#${item.id}</td>
+                <td>${escapeHTML(item.device_id)}</td>
+                <td class="temp-cell">${item.temperatur.toFixed(2)}</td>
+                <td class="hum-cell">${item.kelembapan.toFixed(2)}</td>
+                <td class="press-cell">${item.tekananUdara.toFixed(2)}</td>
+                <td>${escapeHTML(formatDateTime(item.dataDibuat))}</td>
+              </tr>`,
+            )
+            .join("");
+        }
+
+        document.getElementById("historyInfo").textContent =
+          `Menampilkan ${pageData.length} dari ${filtered.length} buffer items`;
+        document.getElementById("previousPage").disabled = currentPage <= 1;
+        document.getElementById("nextPage").disabled =
+          currentPage >= totalPages;
+      }
+
+      document.getElementById("filterButton").addEventListener("click", () => {
+        currentPage = 1;
+        renderHistory();
+      });
+
+      document
+        .getElementById("resetFilterButton")
+        .addEventListener("click", () => {
+          document.getElementById("historyStart").value = "";
+          document.getElementById("historyEnd").value = "";
+          document.getElementById("sortOrder").value = "newest";
+          currentPage = 1;
+          renderHistory();
+        });
+
+      document.getElementById("sortOrder").addEventListener("change", () => {
+        currentPage = 1;
+        renderHistory();
+      });
+
+      document.getElementById("previousPage").addEventListener("click", () => {
+        if (currentPage > 1) {
+          currentPage--;
+          renderHistory();
+        }
+      });
+
+      document.getElementById("nextPage").addEventListener("click", () => {
+        const totalPages = Math.ceil(
+          getFilteredHistory().length / ROWS_PER_PAGE,
+        );
+        if (currentPage < totalPages) {
+          currentPage++;
+          renderHistory();
+        }
+      });
+
+      document.getElementById("exportButton").addEventListener("click", () => {
+        if (typeof XLSX === "undefined") {
+          showToast("Library Excel gagal dimuat.");
+          return;
+        }
+        const start = document.getElementById("exportStart").value;
+        const end = document.getElementById("exportEnd").value;
+        let result = [...historyData];
+
+        if (start) {
+          result = result.filter(
+            (item) => getLocalDate(item.dataDibuat) >= start,
+          );
+        }
+        if (end) {
+          result = result.filter(
+            (item) => getLocalDate(item.dataDibuat) <= end,
+          );
+        }
+
+        if (result.length === 0) {
+          showToast("Tidak ada data buffer untuk diunduh.");
+          return;
+        }
+
+        const excelData = result.map((item, idx) => ({
+          No: idx + 1,
+          "Node ID": item.device_id,
+          "Temperatur (°C)": item.temperatur,
+          "Kelembapan (%)": item.kelembapan,
+          "Tekanan Udara (hPa)": item.tekananUdara,
+          Timestamp: formatDateTime(item.dataDibuat),
+        }));
+
+        const ws = XLSX.utils.json_to_sheet(excelData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Telemetry Snapshot");
+        XLSX.writeFile(
+          wb,
+          `bme280_telemetry_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        );
+        showToast("Snapshot Excel berhasil diunduh.");
+      });
+
+      // ==========================================
+      // INIT DATA & WEBSOCKET
+      // ==========================================
+      async function loadInitialData() {
+        try {
+          const res = await fetch(API.history);
+          if (res.ok) {
+            const payload = await res.json();
+            const rows = Array.isArray(payload.data) ? payload.data : [];
+            historyData = rows.map(normalizeData).filter(Boolean);
+            if (historyData.length > 0) {
+              updateMonitoring(historyData[0]);
+            }
+            renderHistory();
+            renderAllCharts();
+          }
+        } catch (err) {
+          console.error("Gagal memuat initial buffer:", err);
+        }
+      }
+
+      function connectWebSocket() {
+        if (
+          websocket &&
+          (websocket.readyState === WebSocket.OPEN ||
+            websocket.readyState === WebSocket.CONNECTING)
+        ) {
+          return;
+        }
+
+        const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+        websocket = new WebSocket(
+          `${protocol}//${location.host}${API.websocket}`,
+        );
+
+        websocket.onopen = () => setConnection(true, "WS Connected");
+
+        websocket.onmessage = (event) => {
+          try {
+            const data = normalizeData(JSON.parse(event.data));
+            if (!data) return;
+
+            updateMonitoring(data);
+
+            const exists = historyData.some(
+              (item) => String(item.id) === String(data.id),
+            );
+            if (!exists) {
+              historyData.unshift(data);
+              if (historyData.length > 100) historyData.pop();
+            }
+
+            renderHistory();
+            renderAllCharts();
+          } catch (err) {
+            console.error("WS parse error:", err);
+          }
+        };
+
+        websocket.onclose = () => {
+          setConnection(false, "WS Disconnected");
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(connectWebSocket, 3000);
+        };
+      }
+
+      (async function init() {
+        await Promise.all([loadInitialData(), pollHealth()]);
+        connectWebSocket();
+        setInterval(pollHealth, 5000);
+      })();
+    </script>
+  </body>
+</html>
