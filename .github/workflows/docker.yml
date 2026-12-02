@@ -26,4 +26,4 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/reddra335/bme280:latest
+          tags: ghcr.io/reddra335/bme280-demo:latest
