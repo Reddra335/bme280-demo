@@ -3,30 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BME280 SRE Telemetry & Observability Console</title>
+    <title>BME280 Environmental Monitoring - Kelompok 2</title>
 
     <!-- Library untuk export Excel -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
     <style>
       :root {
-        --bg: #0b0f14;
-        --surface: #121821;
-        --surface-hover: #18202c;
-        --border: #1f2937;
-        --text: #e5e7eb;
-        --muted: #8b949e;
-        --primary: #14b8a6;
-        --primary-soft: rgba(20, 184, 166, 0.14);
-        --humidity: #38bdf8;
-        --pressure: #f59e0b;
-        --success: #22c55e;
-        --warning: #eab308;
-        --danger: #ef4444;
-        --sidebar-width: 250px;
-        --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
-        --sans:
-          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        --primary: #237b78;
+        --primary-dark: #195b59;
+        --primary-light: #e5f3f0;
+        --humidity: #0284c7;
+        --humidity-light: #e0f2fe;
+        --pressure: #d97706;
+        --pressure-light: #fef3c7;
+        --background: #f4f7f6;
+        --surface: #ffffff;
+        --text: #243333;
+        --muted: #6f807e;
+        --border: #e6eceb;
+        --success: #16a36a;
+        --danger: #dc5555;
+        --sidebar-width: 245px;
       }
 
       * {
@@ -36,10 +34,14 @@
       }
 
       body {
-        font-family: var(--sans);
-        background: var(--bg);
+        font-family: Arial, Helvetica, sans-serif;
+        background: var(--background);
         color: var(--text);
         overflow-x: hidden;
+      }
+
+      body.intro-active {
+        overflow: hidden;
       }
 
       button,
@@ -48,22 +50,14 @@
         font: inherit;
       }
 
-      @keyframes pulseDot {
-        0%,
-        100% {
-          opacity: 1;
-          transform: scale(1);
-        }
-        50% {
-          opacity: 0.45;
-          transform: scale(1.35);
-        }
-      }
+      /* ==========================================
+         ANIMASI KEYFRAMES
+         ========================================== */
 
-      @keyframes fadeIn {
+      @keyframes fadeUp {
         from {
           opacity: 0;
-          transform: translateY(8px);
+          transform: translateY(22px);
         }
         to {
           opacity: 1;
@@ -71,87 +65,413 @@
         }
       }
 
+      @keyframes scaleReveal {
+        from {
+          opacity: 0;
+          transform: scale(0.95) translateY(16px);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1) translateY(0);
+        }
+      }
+
+      @keyframes pulseDot {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+        50% {
+          transform: scale(1.45);
+          opacity: 0.65;
+        }
+      }
+
+      @keyframes floatOrb {
+        0%,
+        100% {
+          transform: translate(0, 0);
+        }
+        50% {
+          transform: translate(14px, -16px);
+        }
+      }
+
+      /* ==========================================
+         OPENING / SPLASH SCREEN (KELOMPOK 2)
+         ========================================== */
+
+      .intro-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 18px;
+        background:
+          radial-gradient(
+            circle at 15% 18%,
+            rgba(35, 123, 120, 0.14),
+            transparent 42%
+          ),
+          radial-gradient(
+            circle at 85% 82%,
+            rgba(2, 132, 199, 0.12),
+            transparent 44%
+          ),
+          linear-gradient(160deg, #f7faf9 0%, #eaf2f0 100%);
+        overflow-y: auto;
+        transition:
+          opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+          transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+          visibility 0.55s;
+      }
+
+      .intro-overlay::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image: radial-gradient(#cbd8d6 1px, transparent 1px);
+        background-size: 24px 24px;
+        opacity: 0.45;
+        pointer-events: none;
+      }
+
+      .intro-overlay.hidden {
+        opacity: 0;
+        transform: scale(1.03);
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .intro-orb {
+        position: fixed;
+        width: 260px;
+        height: 260px;
+        border-radius: 50%;
+        background: rgba(35, 123, 120, 0.08);
+        filter: blur(40px);
+        pointer-events: none;
+        animation: floatOrb 7s ease-in-out infinite;
+      }
+
+      .intro-orb.one {
+        top: -60px;
+        right: 10%;
+      }
+
+      .intro-orb.two {
+        bottom: -70px;
+        left: 8%;
+        background: rgba(2, 132, 199, 0.08);
+        animation-delay: -3.5s;
+      }
+
+      .intro-container {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        max-width: 780px;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        box-shadow: 0 22px 50px rgba(25, 62, 60, 0.09);
+        border-radius: 22px;
+        padding: 40px 36px 36px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        animation: scaleReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      .intro-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 7px 16px;
+        border-radius: 999px;
+        background: var(--primary-light);
+        color: var(--primary);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        margin-bottom: 18px;
+        opacity: 0;
+        animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+      }
+
+      .intro-badge-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--primary);
+        animation: pulseDot 2s infinite;
+      }
+
+      .intro-title {
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.25;
+        color: var(--text);
+        max-width: 600px;
+        margin-bottom: 12px;
+        opacity: 0;
+        animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards;
+      }
+
+      .intro-subtitle {
+        font-size: 14px;
+        line-height: 1.65;
+        color: var(--muted);
+        max-width: 540px;
+        margin-bottom: 28px;
+        opacity: 0;
+        animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards;
+      }
+
+      .team-section {
+        width: 100%;
+        margin-bottom: 32px;
+      }
+
+      .team-heading {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 14px;
+        opacity: 0;
+        animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards;
+      }
+
+      .team-grid {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+      }
+
+      .member-card {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 11px 16px;
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(36, 51, 51, 0.03);
+        min-width: 210px;
+        text-align: left;
+        opacity: 0;
+        transition:
+          transform 0.22s ease,
+          border-color 0.22s ease,
+          box-shadow 0.22s ease;
+      }
+
+      .member-card:hover {
+        transform: translateY(-3px);
+        border-color: var(--primary);
+        box-shadow: 0 8px 18px rgba(35, 123, 120, 0.12);
+      }
+
+      .member-card:nth-child(1) {
+        animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.4s forwards;
+      }
+      .member-card:nth-child(2) {
+        animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.47s forwards;
+      }
+      .member-card:nth-child(3) {
+        animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.54s forwards;
+      }
+      .member-card:nth-child(4) {
+        animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.61s forwards;
+      }
+      .member-card:nth-child(5) {
+        animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.68s forwards;
+      }
+
+      .member-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: var(--primary-light);
+        color: var(--primary);
+        font-size: 12px;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+
+      .member-name {
+        font-size: 13.5px;
+        font-weight: 700;
+        color: var(--text);
+      }
+
+      .member-role {
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+
+      .intro-footer {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        opacity: 0;
+        animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.76s forwards;
+      }
+
+      .start-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        min-width: 210px;
+        height: 50px;
+        padding: 0 32px;
+        border: none;
+        border-radius: 13px;
+        background: var(--primary);
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+        cursor: pointer;
+        box-shadow: 0 10px 24px rgba(35, 123, 120, 0.28);
+        transition:
+          transform 0.2s ease,
+          background 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+
+      .start-btn:hover {
+        background: var(--primary-dark);
+        transform: translateY(-2px);
+        box-shadow: 0 14px 28px rgba(35, 123, 120, 0.35);
+      }
+
+      .start-btn:active {
+        transform: translateY(0);
+      }
+
+      .start-btn-arrow {
+        font-size: 17px;
+        transition: transform 0.2s ease;
+      }
+
+      .start-btn:hover .start-btn-arrow {
+        transform: translateX(4px);
+      }
+
+      .intro-status-hint {
+        font-size: 11.5px;
+        color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      /* ==========================================
+         DASHBOARD UTAMA
+         ========================================== */
+
       .layout {
         display: flex;
         min-height: 100vh;
+        opacity: 0;
+        transform: translateY(10px);
+        transition:
+          opacity 0.5s ease 0.15s,
+          transform 0.5s ease 0.15s;
+      }
+
+      .layout.ready {
+        opacity: 1;
+        transform: translateY(0);
       }
 
       /* SIDEBAR */
+
       .sidebar {
         width: var(--sidebar-width);
         background: var(--surface);
         border-right: 1px solid var(--border);
-        padding: 24px 16px;
+        padding: 28px 18px;
         position: fixed;
         top: 0;
         bottom: 0;
         left: 0;
         z-index: 10;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
       }
 
       .brand {
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 0 8px;
-        margin-bottom: 32px;
+        padding: 0 10px;
+        margin-bottom: 42px;
+        cursor: pointer;
       }
 
       .brand-icon {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        background: var(--primary-soft);
-        border: 1px solid rgba(20, 184, 166, 0.35);
-        color: var(--primary);
+        width: 39px;
+        height: 39px;
+        border-radius: 12px;
+        background: var(--primary);
+        color: white;
         display: grid;
         place-items: center;
-        font-family: var(--mono);
-        font-size: 15px;
-        font-weight: 700;
+        font-size: 18px;
+        font-weight: bold;
       }
 
       .brand-name {
-        font-size: 15px;
+        font-size: 17px;
         font-weight: 700;
-        letter-spacing: 0.2px;
       }
 
       .brand-subtitle {
         color: var(--muted);
         font-size: 11px;
-        font-family: var(--mono);
-        margin-top: 3px;
+        margin-top: 4px;
       }
 
       .menu-label {
         color: var(--muted);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 1.2px;
-        padding: 0 10px;
-        margin-bottom: 10px;
+        font-size: 11px;
+        font-weight: bold;
+        letter-spacing: 1px;
+        padding: 0 12px;
+        margin-bottom: 12px;
       }
 
       .nav-menu {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 7px;
       }
 
       .nav-item {
         width: 100%;
         display: flex;
         align-items: center;
-        gap: 12px;
-        padding: 11px 12px;
-        border: 1px solid transparent;
-        border-radius: 8px;
+        gap: 13px;
+        padding: 13px 14px;
+        border: none;
+        border-radius: 9px;
         background: transparent;
-        color: var(--muted);
+        color: #738381;
         text-align: left;
         cursor: pointer;
         font-size: 13px;
@@ -159,201 +479,129 @@
       }
 
       .nav-item:hover {
-        background: var(--surface-hover);
-        color: var(--text);
+        background: #f3f7f6;
+        color: var(--primary);
       }
 
       .nav-item.active {
-        background: var(--primary-soft);
-        border-color: rgba(20, 184, 166, 0.28);
+        background: var(--primary-light);
         color: var(--primary);
-        font-weight: 600;
+        font-weight: 700;
       }
 
       .nav-icon {
-        width: 18px;
+        width: 20px;
         text-align: center;
-        font-family: var(--mono);
+        font-size: 17px;
       }
 
-      .sidebar-footer {
+      .sidebar-bottom {
+        position: absolute;
+        bottom: 25px;
+        left: 23px;
+        right: 23px;
         border-top: 1px solid var(--border);
-        padding: 16px 8px 0;
+        padding-top: 17px;
         font-size: 11px;
         color: var(--muted);
         line-height: 1.6;
       }
 
-      .sidebar-footer strong {
-        color: var(--text);
-        display: block;
-        font-size: 12px;
-      }
-
-      .stack-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
-        margin-top: 8px;
-      }
-
-      .tag {
-        font-family: var(--mono);
-        font-size: 10px;
-        padding: 3px 7px;
-        border-radius: 5px;
-        background: var(--bg);
-        border: 1px solid var(--border);
-        color: var(--muted);
-      }
-
       /* MAIN */
+
       .main {
         width: calc(100% - var(--sidebar-width));
         margin-left: var(--sidebar-width);
-        padding: 28px 34px;
+        padding: 32px 38px;
       }
 
       .topbar {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 24px;
-        gap: 16px;
-        flex-wrap: wrap;
+        margin-bottom: 30px;
+        gap: 15px;
       }
 
       .page-title {
-        font-size: 21px;
+        font-size: 23px;
         font-weight: 700;
       }
 
       .page-description {
         color: var(--muted);
         font-size: 13px;
-        margin-top: 5px;
+        margin-top: 7px;
       }
 
-      .status-group {
+      .connection {
         display: flex;
         align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-
-      .pill {
-        display: inline-flex;
-        align-items: center;
         gap: 8px;
-        padding: 7px 12px;
-        background: var(--surface);
+        padding: 9px 13px;
+        background: white;
         border: 1px solid var(--border);
-        border-radius: 999px;
-        font-family: var(--mono);
-        font-size: 11.5px;
+        border-radius: 30px;
+        font-size: 12px;
         color: var(--muted);
       }
 
-      .dot {
+      .connection-dot {
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: var(--muted);
+        background: #aab7b5;
       }
 
-      .pill.online .dot {
+      .connection.online .connection-dot {
         background: var(--success);
-        animation: pulseDot 2s infinite;
       }
 
-      .pill.offline .dot {
+      .connection.offline .connection-dot {
         background: var(--danger);
       }
 
-      .pill.sim .dot {
-        background: var(--warning);
-      }
-
-      /* SRE HEALTH STRIP */
-      .sre-strip {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 14px;
-        margin-bottom: 22px;
-      }
-
-      .sre-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 14px 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-
-      .sre-label {
-        font-size: 11px;
-        color: var(--muted);
-        text-transform: uppercase;
-        letter-spacing: 0.6px;
-      }
-
-      .sre-val {
-        font-family: var(--mono);
-        font-size: 16px;
-        font-weight: 700;
-        color: var(--text);
-      }
-
-      .sre-sub {
-        font-size: 11px;
-        color: var(--muted);
-        font-family: var(--mono);
-      }
-
       /* PAGE */
+
       .page {
         display: none;
       }
 
       .page.active {
         display: block;
-        animation: fadeIn 0.3s ease;
+        animation: fadeUp 0.4s ease both;
       }
 
       .section-heading {
-        font-size: 13px;
+        font-size: 15px;
         font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.8px;
-        color: var(--muted);
-        margin-bottom: 14px;
+        margin-bottom: 17px;
       }
 
       .card {
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 22px;
+        border-radius: 13px;
+        padding: 24px;
       }
 
       .card-label {
         color: var(--muted);
         font-size: 12px;
-        margin-bottom: 8px;
+        margin-bottom: 10px;
       }
 
-      /* METRIC CARDS */
+      /* MONITORING ANGKA (3 PARAMETER BME280) */
+
       .sensor-grid {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
+        gap: 18px;
         margin-bottom: 18px;
       }
 
       .metric-card {
-        min-height: 195px;
+        min-height: 215px;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -363,28 +611,26 @@
         display: flex;
         align-items: baseline;
         gap: 8px;
-        margin: 10px 0 18px;
+        margin: 12px 0 20px;
       }
 
       .metric-value strong {
-        font-family: var(--mono);
-        font-size: 42px;
+        font-size: 46px;
         font-weight: 700;
-        letter-spacing: -1px;
+        letter-spacing: -1.5px;
       }
 
       .metric-value span {
-        font-family: var(--mono);
-        font-size: 15px;
+        font-size: 16px;
         color: var(--muted);
+        font-weight: 600;
       }
 
       .gauge-track {
-        height: 8px;
-        background: var(--bg);
+        height: 9px;
+        background: #edf1f0;
         border-radius: 20px;
         overflow: hidden;
-        border: 1px solid var(--border);
       }
 
       .gauge-fill {
@@ -407,21 +653,20 @@
         display: flex;
         justify-content: space-between;
         color: var(--muted);
-        font-family: var(--mono);
         font-size: 11px;
-        margin-top: 8px;
+        margin-top: 9px;
       }
 
       .info-strip {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
+        gap: 18px;
       }
 
       .info-item {
         display: flex;
         flex-direction: column;
-        gap: 5px;
+        gap: 6px;
       }
 
       .info-item span {
@@ -430,17 +675,17 @@
       }
 
       .info-item strong {
-        font-family: var(--mono);
-        font-size: 13.5px;
+        font-size: 14px;
         font-weight: 600;
         overflow-wrap: anywhere;
       }
 
-      /* CHARTS */
+      /* GRAFIK */
+
       .charts-stack {
         display: flex;
         flex-direction: column;
-        gap: 18px;
+        gap: 20px;
       }
 
       .chart-header {
@@ -448,7 +693,7 @@
         justify-content: space-between;
         align-items: center;
         gap: 12px;
-        margin-bottom: 14px;
+        margin-bottom: 18px;
       }
 
       .chart-title {
@@ -457,14 +702,13 @@
       }
 
       .chart-unit {
-        font-family: var(--mono);
         font-size: 11px;
         color: var(--muted);
       }
 
       .chart-wrapper {
         width: 100%;
-        min-height: 230px;
+        min-height: 240px;
       }
 
       .chart-wrapper svg {
@@ -475,26 +719,27 @@
       }
 
       .chart-empty {
-        min-height: 190px;
+        min-height: 200px;
         display: grid;
         place-items: center;
         color: var(--muted);
         font-size: 13px;
       }
 
-      /* FILTER & BUTTONS */
+      /* FILTER */
+
       .filter-bar {
         display: flex;
         align-items: end;
         flex-wrap: wrap;
         gap: 12px;
-        margin-bottom: 16px;
+        margin-bottom: 18px;
       }
 
       .filter-group {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 7px;
       }
 
       .filter-group label {
@@ -505,14 +750,13 @@
       .filter-group input,
       .filter-group select {
         min-width: 155px;
-        height: 38px;
+        height: 39px;
         padding: 0 11px;
-        background: var(--surface);
+        background: white;
         color: var(--text);
         border: 1px solid var(--border);
         border-radius: 7px;
         outline: none;
-        color-scheme: dark;
       }
 
       .filter-group input:focus,
@@ -521,29 +765,29 @@
       }
 
       .btn {
-        height: 38px;
-        padding: 0 16px;
+        height: 39px;
+        padding: 0 17px;
         border: none;
         border-radius: 7px;
         background: var(--primary);
-        color: #06201e;
-        font-size: 12.5px;
-        font-weight: 700;
+        color: white;
+        font-size: 12px;
+        font-weight: 600;
         cursor: pointer;
         transition: 0.2s;
       }
 
       .btn:hover {
-        opacity: 0.9;
+        opacity: 0.88;
       }
 
       .btn-secondary {
-        background: var(--surface-hover);
-        color: var(--text);
-        border: 1px solid var(--border);
+        background: #edf3f2;
+        color: var(--primary);
       }
 
       /* TABLE */
+
       .table-card {
         padding: 0;
         overflow: hidden;
@@ -561,22 +805,20 @@
       }
 
       thead {
-        background: #0f151d;
+        background: #f7f9f8;
       }
 
       th {
         text-align: left;
-        padding: 14px 18px;
+        padding: 15px 18px;
         color: var(--muted);
-        font-family: var(--mono);
         font-size: 11px;
         font-weight: 600;
       }
 
       td {
-        padding: 13px 18px;
+        padding: 15px 18px;
         border-top: 1px solid var(--border);
-        font-family: var(--mono);
         font-size: 12px;
       }
 
@@ -598,8 +840,7 @@
       .empty-row {
         text-align: center;
         color: var(--muted);
-        padding: 28px;
-        font-family: var(--sans);
+        padding: 30px;
       }
 
       .table-footer {
@@ -607,10 +848,10 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        padding: 14px 18px;
+        padding: 15px 18px;
         border-top: 1px solid var(--border);
         color: var(--muted);
-        font-size: 11.5px;
+        font-size: 11px;
       }
 
       .pagination {
@@ -619,8 +860,8 @@
       }
 
       .pagination button {
-        padding: 6px 11px;
-        background: var(--bg);
+        padding: 7px 11px;
+        background: white;
         border: 1px solid var(--border);
         border-radius: 6px;
         color: var(--text);
@@ -628,83 +869,63 @@
       }
 
       .pagination button:disabled {
-        opacity: 0.35;
+        opacity: 0.4;
         cursor: not-allowed;
       }
 
-      /* ARCHITECTURE & SRE NOTES */
-      .arch-box {
-        background: var(--bg);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 16px;
-        font-family: var(--mono);
-        font-size: 12px;
-        line-height: 1.7;
-        color: var(--primary);
-        overflow-x: auto;
-        margin: 14px 0 18px;
-      }
-
-      .arch-list {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 14px;
-      }
-
-      .arch-item {
-        background: var(--bg);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 14px;
-      }
-
-      .arch-item h3 {
-        font-size: 13px;
-        margin-bottom: 6px;
-        color: var(--text);
-      }
-
-      .arch-item p {
-        font-size: 12px;
-        color: var(--muted);
-        line-height: 1.6;
-      }
-
       /* EXPORT */
+
       .export-card {
-        max-width: 650px;
+        max-width: 670px;
+      }
+
+      .export-icon {
+        width: 52px;
+        height: 52px;
+        display: grid;
+        place-items: center;
+        background: var(--primary-light);
+        color: var(--primary);
+        border-radius: 12px;
+        font-size: 25px;
+        margin-bottom: 20px;
       }
 
       .export-card h2 {
-        font-size: 16px;
-        margin-bottom: 8px;
+        font-size: 17px;
+        margin-bottom: 9px;
       }
 
       .export-card p {
         color: var(--muted);
-        font-size: 12.5px;
-        line-height: 1.6;
-        margin-bottom: 20px;
+        font-size: 12px;
+        line-height: 1.7;
+        margin-bottom: 24px;
       }
 
       .export-filters {
         display: flex;
-        gap: 12px;
+        gap: 13px;
         flex-wrap: wrap;
-        margin-bottom: 18px;
+        margin-bottom: 20px;
+      }
+
+      .export-note {
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 14px;
       }
 
       /* TOAST */
+
       .toast {
         position: fixed;
-        right: 22px;
-        bottom: 22px;
+        right: 25px;
+        bottom: 25px;
         z-index: 20;
-        background: var(--surface-hover);
-        border: 1px solid var(--primary);
-        color: var(--text);
-        padding: 12px 16px;
+        background: #243333;
+        color: white;
+        padding: 13px 18px;
         border-radius: 8px;
         font-size: 12px;
         opacity: 0;
@@ -719,16 +940,65 @@
       }
 
       /* RESPONSIVE */
-      @media (max-width: 1100px) {
-        .sre-strip {
-          grid-template-columns: repeat(2, 1fr);
-        }
+
+      @media (max-width: 1050px) {
         .sensor-grid {
           grid-template-columns: 1fr;
         }
       }
 
-      @media (max-width: 850px) {
+      @media (max-width: 900px) {
+        .sidebar {
+          width: 205px;
+        }
+
+        .main {
+          width: calc(100% - 205px);
+          margin-left: 205px;
+          padding: 25px 22px;
+        }
+
+        .info-strip {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 650px) {
+        .intro-overlay {
+          align-items: flex-start;
+          padding: 16px 14px;
+        }
+
+        .intro-container {
+          padding: 28px 18px 24px;
+          border-radius: 18px;
+          margin: auto 0;
+        }
+
+        .intro-title {
+          font-size: 22px;
+        }
+
+        .intro-subtitle {
+          font-size: 13px;
+          margin-bottom: 22px;
+        }
+
+        .team-grid {
+          flex-direction: column;
+          gap: 9px;
+        }
+
+        .member-card {
+          width: 100%;
+          min-width: 0;
+          padding: 10px 14px;
+        }
+
+        .start-btn {
+          width: 100%;
+        }
+
         .layout {
           display: block;
         }
@@ -737,17 +1007,17 @@
           position: relative;
           width: 100%;
           height: auto;
-          padding: 16px;
+          padding: 17px;
           border-right: none;
           border-bottom: 1px solid var(--border);
         }
 
         .brand {
-          margin-bottom: 14px;
+          margin-bottom: 17px;
         }
 
         .menu-label,
-        .sidebar-footer {
+        .sidebar-bottom {
           display: none;
         }
 
@@ -759,80 +1029,178 @@
         .nav-item {
           width: auto;
           min-width: max-content;
-          padding: 9px 12px;
+          padding: 10px 12px;
         }
 
         .main {
           width: 100%;
           margin-left: 0;
-          padding: 20px 16px;
+          padding: 22px 15px;
         }
 
-        .info-strip,
-        .arch-list {
-          grid-template-columns: 1fr;
+        .topbar {
+          align-items: flex-start;
+          flex-direction: column;
+          margin-bottom: 22px;
         }
-      }
 
-      @media (max-width: 520px) {
-        .sre-strip {
-          grid-template-columns: 1fr;
-        }
         .metric-value strong {
-          font-size: 36px;
+          font-size: 38px;
         }
+
+        .card {
+          padding: 18px;
+        }
+
         .filter-group,
         .filter-group input,
         .filter-group select {
           width: 100%;
         }
+
+        .table-footer {
+          align-items: flex-start;
+          flex-direction: column;
+        }
       }
     </style>
   </head>
 
-  <body>
-    <div class="layout">
-      <!-- SIDEBAR -->
-      <aside class="sidebar">
-        <div>
-          <div class="brand">
-            <div class="brand-icon">R</div>
-            <div>
-              <div class="brand-name">Telemetry Console</div>
-              <div class="brand-subtitle">Go Fiber v3 • JS • POSTGRESQL</div>
-            </div>
-          </div>
+  <body class="intro-active">
+    <!-- ==========================================
+         HALAMAN OPENING (KELOMPOK 2)
+         ========================================== -->
+    <div
+      class="intro-overlay"
+      id="introOverlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="introTitle"
+    >
+      <div class="intro-orb one"></div>
+      <div class="intro-orb two"></div>
 
-          <div class="menu-label">OBSERVABILITY</div>
-
-          <nav class="nav-menu">
-            <button class="nav-item active" data-page="monitor">
-              <span class="nav-icon">◉</span>
-              Live Telemetry
-            </button>
-
-            <button class="nav-item" data-page="chart">
-              <span class="nav-icon">⌁</span>
-              Time-Series Charts
-            </button>
-
-            <button class="nav-item" data-page="history">
-              <span class="nav-icon">▤</span>
-              Ring Buffer Logs
-            </button>
-
-            <button class="nav-item" data-page="export">
-              <span class="nav-icon">⇩</span>
-              Export Snapshot
-            </button>
-          </nav>
+      <div class="intro-container">
+        <div class="intro-badge">
+          <span class="intro-badge-dot"></span>
+          Kelompok 2 • IoT Project
         </div>
 
-        <div class="sidebar-footer">
-          <strong
-            >Aplikasi WEB IoT yang terhubung secara Realtime By Rendi
-            Damara</strong
-          >
+        <h1 class="intro-title" id="introTitle">
+          Sistem Monitoring Lingkungan Real-Time Sensor BME280
+        </h1>
+
+        <p class="intro-subtitle">
+          Platform telemetri nirkabel untuk pemantauan temperatur, kelembapan
+          relatif, dan tekanan barometrik berbasis ESP32, MQTT, Go, dan
+          WebSocket.
+        </p>
+
+        <div class="team-section">
+          <div class="team-heading">Anggota Kelompok 2</div>
+
+          <div class="team-grid">
+            <div class="member-card">
+              <div class="member-avatar">RN</div>
+              <div>
+                <div class="member-name">Ruben Nathanael</div>
+                <div class="member-role">Anggota 1</div>
+              </div>
+            </div>
+
+            <div class="member-card">
+              <div class="member-avatar">RA</div>
+              <div>
+                <div class="member-name">Rafi Amanda</div>
+                <div class="member-role">Anggota 2</div>
+              </div>
+            </div>
+
+            <div class="member-card">
+              <div class="member-avatar">BB</div>
+              <div>
+                <div class="member-name">Bili Berlian</div>
+                <div class="member-role">Anggota 3</div>
+              </div>
+            </div>
+
+            <div class="member-card">
+              <div class="member-avatar">RD</div>
+              <div>
+                <div class="member-name">Rendi Damara</div>
+                <div class="member-role">Anggota 4</div>
+              </div>
+            </div>
+
+            <div class="member-card">
+              <div class="member-avatar">RH</div>
+              <div>
+                <div class="member-name">Rado Hutapea</div>
+                <div class="member-role">Anggota 5</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="intro-footer">
+          <button class="start-btn" id="startAppButton" type="button">
+            <span>Mulai</span>
+            <span class="start-btn-arrow">→</span>
+          </button>
+
+          <div class="intro-status-hint" id="introStreamHint">
+            Menyiapkan koneksi sensor real-time...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         DASHBOARD UTAMA IOT
+         ========================================== -->
+    <div class="layout" id="appLayout">
+      <!-- SIDEBAR -->
+      <aside class="sidebar">
+        <div
+          class="brand"
+          id="brandResetIntro"
+          title="Klik untuk melihat halaman pembuka Kelompok 2"
+        >
+          <div class="brand-icon">2</div>
+
+          <div>
+            <div class="brand-name">Kelompok 2</div>
+            <div class="brand-subtitle">IoT Environmental System</div>
+          </div>
+        </div>
+
+        <div class="menu-label">MENU UTAMA</div>
+
+        <nav class="nav-menu">
+          <button class="nav-item active" data-page="monitor">
+            <span class="nav-icon">◉</span>
+            Monitoring Angka
+          </button>
+
+          <button class="nav-item" data-page="chart">
+            <span class="nav-icon">⌁</span>
+            Grafik Monitoring
+          </button>
+
+          <button class="nav-item" data-page="history">
+            <span class="nav-icon">▤</span>
+            Riwayat Data
+          </button>
+
+          <button class="nav-item" data-page="export">
+            <span class="nav-icon">⇩</span>
+            Download Excel
+          </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          Kelompok 2<br />
+          IoT Dashboard
         </div>
       </aside>
 
@@ -840,66 +1208,38 @@
       <main class="main">
         <header class="topbar">
           <div>
-            <h1 class="page-title" id="pageTitle">Live Telemetry</h1>
+            <h1 class="page-title" id="pageTitle">Monitoring Angka</h1>
+
             <p class="page-description" id="pageDescription">
-              Aliran data lingkungan real-time dari node sensor BME280 via
-              WebSocket.
+              Pantau suhu, kelembapan, dan tekanan udara terkini dari sensor
+              BME280.
             </p>
           </div>
 
-          <div class="status-group">
-            <div class="pill sim" id="sourcePill">
-              <span class="dot"></span>
-              <span id="sourceText">Source: Checking...</span>
-            </div>
-
-            <div class="pill offline" id="connectionStatus">
-              <span class="dot"></span>
-              <span id="connectionText">WS Connecting...</span>
-            </div>
+          <div class="connection offline" id="connectionStatus">
+            <span class="connection-dot"></span>
+            <span id="connectionText">Menghubungkan...</span>
           </div>
         </header>
 
-        <!-- SRE HEALTH METRICS BAR (/healthz) -->
-        <div class="sre-strip">
-          <div class="sre-card">
-            <span class="sre-label">Service Health (/healthz)</span>
-            <span class="sre-val" id="healthStatus">--</span>
-            <span class="sre-sub" id="healthFramework">fiber/v3 runtime</span>
-          </div>
+        <!-- ================================== -->
+        <!-- HALAMAN 1: MONITORING ANGKA -->
+        <!-- ================================== -->
 
-          <div class="sre-card">
-            <span class="sre-label">Process Uptime</span>
-            <span class="sre-val" id="healthUptime">0s</span>
-            <span class="sre-sub">From DB</span>
-          </div>
-
-          <div class="sre-card">
-            <span class="sre-label">Active WS Clients</span>
-            <span class="sre-val" id="healthClients">0</span>
-            <span class="sre-sub">Concurrent Subscribers</span>
-          </div>
-
-          <div class="sre-card">
-            <span class="sre-label">In-Memory Ring Buffer</span>
-            <span class="sre-val" id="healthBuffer">0 / 100</span>
-            <span class="sre-sub">Thread-Safe RWMutex RAM</span>
-          </div>
-        </div>
-
-        <!-- HALAMAN 1: LIVE TELEMETRY -->
         <section class="page active" id="monitor">
-          <div class="section-heading">Sensor Metrics Stream</div>
+          <div class="section-heading">Pembacaan Sensor Terkini</div>
 
           <div class="sensor-grid">
+            <!-- KARTU TEMPERATUR -->
             <div class="card metric-card">
               <div>
-                <div class="card-label">Ambient Temperature</div>
+                <div class="card-label">Temperatur Udara</div>
                 <div class="metric-value">
                   <strong id="tempValue">--</strong>
                   <span>°C</span>
                 </div>
               </div>
+
               <div>
                 <div class="gauge-track">
                   <div class="gauge-fill" id="tempGauge"></div>
@@ -911,14 +1251,16 @@
               </div>
             </div>
 
+            <!-- KARTU KELEMBAPAN -->
             <div class="card metric-card">
               <div>
-                <div class="card-label">Relative Humidity</div>
+                <div class="card-label">Kelembapan Relatif</div>
                 <div class="metric-value">
                   <strong id="humValue">--</strong>
                   <span>%</span>
                 </div>
               </div>
+
               <div>
                 <div class="gauge-track">
                   <div class="gauge-fill humidity" id="humGauge"></div>
@@ -930,14 +1272,16 @@
               </div>
             </div>
 
+            <!-- KARTU TEKANAN UDARA -->
             <div class="card metric-card">
               <div>
-                <div class="card-label">Barometric Pressure</div>
+                <div class="card-label">Tekanan Barometrik</div>
                 <div class="metric-value">
                   <strong id="pressValue">--</strong>
                   <span>hPa</span>
                 </div>
               </div>
+
               <div>
                 <div class="gauge-track">
                   <div class="gauge-fill pressure" id="pressGauge"></div>
@@ -950,34 +1294,38 @@
             </div>
           </div>
 
+          <!-- INFORMASI PERANGKAT -->
           <div class="card">
-            <div class="card-label">Node & Stream Metadata</div>
+            <div class="card-label">Informasi Pembacaan</div>
             <div class="info-strip">
               <div class="info-item">
-                <span>WebSocket Stream</span>
-                <strong id="deviceStatus">Menunggu paket</strong>
+                <span>Status Koneksi</span>
+                <strong id="deviceStatus">Menunggu data</strong>
               </div>
+
               <div class="info-item">
-                <span>Source Node ID</span>
+                <span>Device ID</span>
                 <strong id="deviceId">-</strong>
               </div>
+
               <div class="info-item">
-                <span>Last Packet Timestamp</span>
+                <span>Waktu Data Dibuat</span>
                 <strong id="readingTime">-</strong>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- HALAMAN 2: TIME-SERIES CHARTS -->
+        <!-- ================================== -->
+        <!-- HALAMAN 2: GRAFIK -->
+        <!-- ================================== -->
+
         <section class="page" id="chart">
           <div class="charts-stack">
             <div class="card">
               <div class="chart-header">
-                <div class="chart-title">
-                  Temperature Telemetry (Last 30 Samples)
-                </div>
-                <div class="chart-unit">Unit: °C</div>
+                <div class="chart-title">Grafik Perubahan Temperatur</div>
+                <div class="chart-unit">Satuan: °C</div>
               </div>
               <div class="chart-wrapper" id="tempChartContainer">
                 <div class="chart-empty">Menunggu data temperatur...</div>
@@ -986,10 +1334,8 @@
 
             <div class="card">
               <div class="chart-header">
-                <div class="chart-title">
-                  Relative Humidity Telemetry (Last 30 Samples)
-                </div>
-                <div class="chart-unit">Unit: %</div>
+                <div class="chart-title">Grafik Perubahan Kelembapan</div>
+                <div class="chart-unit">Satuan: %</div>
               </div>
               <div class="chart-wrapper" id="humChartContainer">
                 <div class="chart-empty">Menunggu data kelembapan...</div>
@@ -998,10 +1344,8 @@
 
             <div class="card">
               <div class="chart-header">
-                <div class="chart-title">
-                  Barometric Pressure Telemetry (Last 30 Samples)
-                </div>
-                <div class="chart-unit">Unit: hPa</div>
+                <div class="chart-title">Grafik Perubahan Tekanan Udara</div>
+                <div class="chart-unit">Satuan: hPa</div>
               </div>
               <div class="chart-wrapper" id="pressChartContainer">
                 <div class="chart-empty">Menunggu data tekanan udara...</div>
@@ -1010,11 +1354,12 @@
           </div>
         </section>
 
-        <!-- HALAMAN 3: RING BUFFER LOGS -->
+        <!-- ================================== -->
+        <!-- HALAMAN 3: HISTORY -->
+        <!-- ================================== -->
+
         <section class="page" id="history">
-          <div class="section-heading">
-            In-Memory Ring Buffer Logs (Max 100)
-          </div>
+          <div class="section-heading">Riwayat Pembacaan BME280</div>
 
           <div class="filter-bar">
             <div class="filter-group">
@@ -1035,7 +1380,8 @@
               </select>
             </div>
 
-            <button class="btn" id="filterButton">Filter</button>
+            <button class="btn" id="filterButton">Terapkan Filter</button>
+
             <button class="btn btn-secondary" id="resetFilterButton">
               Reset
             </button>
@@ -1046,18 +1392,19 @@
               <table>
                 <thead>
                   <tr>
-                    <th>SEQ</th>
-                    <th>NODE ID</th>
-                    <th>TEMP (°C)</th>
-                    <th>HUMIDITY (%)</th>
-                    <th>PRESSURE (hPa)</th>
-                    <th>TIMESTAMP</th>
+                    <th>NO</th>
+                    <th>DEVICE ID</th>
+                    <th>TEMPERATUR (°C)</th>
+                    <th>KELEMBAPAN (%)</th>
+                    <th>TEKANAN UDARA (hPa)</th>
+                    <th>DATA DIBUAT</th>
                   </tr>
                 </thead>
+
                 <tbody id="historyBody">
                   <tr>
                     <td colspan="6" class="empty-row">
-                      Memuat buffer telemetri...
+                      Memuat riwayat data...
                     </td>
                   </tr>
                 </tbody>
@@ -1066,23 +1413,29 @@
 
             <div class="table-footer">
               <span id="historyInfo">Menampilkan 0 data</span>
+
               <div class="pagination">
-                <button id="previousPage" disabled>Prev</button>
-                <button id="nextPage" disabled>Next</button>
+                <button id="previousPage" disabled>Sebelumnya</button>
+                <button id="nextPage" disabled>Selanjutnya</button>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- HALAMAN 4: SRE ARCHITECTURE -->
+        <!-- ================================== -->
+        <!-- HALAMAN 4: EXPORT EXCEL -->
+        <!-- ================================== -->
 
-        <!-- HALAMAN 5: EXPORT -->
         <section class="page" id="export">
           <div class="card export-card">
-            <h2>Export Ring Buffer Snapshot (.xlsx)</h2>
+            <div class="export-icon">⇩</div>
+
+            <h2>Download Riwayat Data BME280</h2>
+
             <p>
-              Unduh rekaman data telemetri sementara dari memori server ke dalam
-              spreadsheet Excel untuk keperluan audit atau analisis offline.
+              Unduh data temperatur, kelembapan, dan tekanan udara ke dalam
+              format Excel (.xlsx). Gunakan filter tanggal untuk menentukan
+              rentang data yang ingin diunduh.
             </p>
 
             <div class="export-filters">
@@ -1100,6 +1453,10 @@
             <button class="btn" id="exportButton">
               Download Excel (.xlsx)
             </button>
+
+            <div class="export-note" id="exportInfo">
+              File akan dibuat berdasarkan data riwayat yang tersedia.
+            </div>
           </div>
         </section>
       </main>
@@ -1108,13 +1465,60 @@
     <div class="toast" id="toast"></div>
 
     <script>
+      // ==========================================
+      // KONTROL HALAMAN OPENING (KELOMPOK 2)
+      // ==========================================
+
+      const introOverlay = document.getElementById("introOverlay");
+      const appLayout = document.getElementById("appLayout");
+      const startAppButton = document.getElementById("startAppButton");
+      const brandResetIntro = document.getElementById("brandResetIntro");
+
+      function openDashboard() {
+        introOverlay.classList.add("hidden");
+        document.body.classList.remove("intro-active");
+        appLayout.classList.add("ready");
+
+        // Pastikan halaman pertama (Monitoring Angka) aktif saat mulai
+        const firstNav = document.querySelector(
+          '.nav-item[data-page="monitor"]',
+        );
+        if (firstNav && !firstNav.classList.contains("active")) {
+          firstNav.click();
+        }
+      }
+
+      function reopenIntro() {
+        introOverlay.classList.remove("hidden");
+        document.body.classList.add("intro-active");
+        appLayout.classList.remove("ready");
+      }
+
+      startAppButton.addEventListener("click", openDashboard);
+      brandResetIntro.addEventListener("click", reopenIntro);
+
+      // Mendukung tombol Enter saat berada di layar pembuka
+      document.addEventListener("keydown", (event) => {
+        if (
+          event.key === "Enter" &&
+          !introOverlay.classList.contains("hidden")
+        ) {
+          event.preventDefault();
+          openDashboard();
+        }
+      });
+
+      // ==========================================
+      // KONFIGURASI API BME280
+      // ==========================================
+
       const API = {
         latest: "/api/bme280/terbaru",
         history: "/api/bme280/riwayat",
-        health: "/healthz",
         websocket: "/ws/bme280",
       };
 
+      // Rentang pembacaan resmi sensor BME280 untuk progress bar
       const RANGE = {
         tempMin: 0,
         tempMax: 50,
@@ -1126,16 +1530,28 @@
 
       const ROWS_PER_PAGE = 10;
 
+      // ==========================================
+      // STATE DATA
+      // ==========================================
+
       let historyData = [];
       let currentPage = 1;
       let websocket = null;
       let reconnectTimer = null;
 
+      // ==========================================
+      // HELPER
+      // ==========================================
+
       function showToast(message) {
         const toast = document.getElementById("toast");
+
         toast.textContent = message;
         toast.classList.add("show");
-        setTimeout(() => toast.classList.remove("show"), 3000);
+
+        setTimeout(() => {
+          toast.classList.remove("show");
+        }, 3000);
       }
 
       function escapeHTML(value) {
@@ -1147,12 +1563,15 @@
             '"': "&quot;",
             "'": "&#039;",
           };
+
           return entities[char];
         });
       }
 
       function normalizeData(row) {
-        if (!row || typeof row !== "object") return null;
+        if (!row || typeof row !== "object") {
+          return null;
+        }
 
         const temperatur = Number(row.temperatur ?? row.temperature);
         const kelembapan = Number(row.kelembapan ?? row.humidity);
@@ -1168,30 +1587,71 @@
           return null;
         }
 
+        const rawId = row.id;
+        const displayId =
+          rawId === undefined || rawId === null || rawId === 0 || rawId === ""
+            ? "-"
+            : rawId;
+
         return {
-          id: row.id ?? "-",
-          device_id: row.device_id ?? row.deviceId ?? "bme280-node-01",
+          id: displayId,
+          device_id: row.device_id ?? row.deviceId ?? "bme280-01",
           temperatur,
           kelembapan,
           tekananUdara,
           dataDibuat:
-            row.dataDibuat ?? row.data_dibuat ?? new Date().toISOString(),
+            row.dataDibuat ??
+            row.data_dibuat ??
+            row.waktu_dibaca ??
+            new Date().toISOString(),
         };
       }
 
-      function formatDuration(totalSeconds) {
-        const sec = Number(totalSeconds) || 0;
-        const h = Math.floor(sec / 3600);
-        const m = Math.floor((sec % 3600) / 60);
-        const s = sec % 60;
-        if (h > 0) return `${h}h ${m}m ${s}s`;
-        if (m > 0) return `${m}m ${s}s`;
-        return `${s}s`;
+      function unwrapItem(payload) {
+        let result = payload;
+
+        if (result && result.data !== undefined) {
+          result = result.data;
+        }
+
+        return normalizeData(result);
+      }
+
+      function unwrapRows(payload) {
+        let result = payload;
+
+        if (result && result.data !== undefined) {
+          result = result.data;
+        }
+
+        if (result && !Array.isArray(result)) {
+          result = result.rows ?? result.items ?? result.results ?? [];
+        }
+
+        if (!Array.isArray(result)) {
+          return [];
+        }
+
+        return result.map(normalizeData).filter((item) => item !== null);
+      }
+
+      async function fetchJSON(url) {
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} saat mengambil ${url}`);
+        }
+
+        return await response.json();
       }
 
       function formatDateTime(value) {
         const date = new Date(value);
-        if (Number.isNaN(date.getTime())) return "-";
+
+        if (Number.isNaN(date.getTime())) {
+          return "-";
+        }
+
         return new Intl.DateTimeFormat("id-ID", {
           dateStyle: "medium",
           timeStyle: "medium",
@@ -1200,90 +1660,67 @@
 
       function getLocalDate(value) {
         const date = new Date(value);
-        if (Number.isNaN(date.getTime())) return "";
+
+        if (Number.isNaN(date.getTime())) {
+          return "";
+        }
+
         const year = date.getFullYear();
         const month = String(date.getMonth() + 1).padStart(2, "0");
         const day = String(date.getDate()).padStart(2, "0");
+
         return `${year}-${month}-${day}`;
+      }
+
+      function setConnection(online, message) {
+        const status = document.getElementById("connectionStatus");
+        const introHint = document.getElementById("introStreamHint");
+
+        status.classList.toggle("online", online);
+        status.classList.toggle("offline", !online);
+
+        document.getElementById("connectionText").textContent = message;
+
+        document.getElementById("deviceStatus").textContent = online
+          ? "Terhubung"
+          : "Tidak terhubung";
+
+        if (introHint) {
+          introHint.textContent = online
+            ? "● Aliran data sensor real-time sudah siap"
+            : "Menghubungkan ke server sensor...";
+        }
       }
 
       function clampPercent(value, min, max) {
         return Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
       }
 
-      function setConnection(online, message) {
-        const status = document.getElementById("connectionStatus");
-        status.classList.toggle("online", online);
-        status.classList.toggle("offline", !online);
-        document.getElementById("connectionText").textContent = message;
-        document.getElementById("deviceStatus").textContent = online
-          ? "Streaming Active (WSS/WS)"
-          : "Reconnecting...";
-      }
-
-      // ==========================================
-      // POLLING SRE HEALTH ENDPOINT (/healthz)
-      // ==========================================
-      async function pollHealth() {
-        try {
-          const res = await fetch(API.health);
-          if (!res.ok) throw new Error("Health check failed");
-          const health = await res.json();
-
-          document.getElementById("healthStatus").textContent = String(
-            health.status || "ok",
-          ).toUpperCase();
-          document.getElementById("healthStatus").style.color =
-            "var(--success)";
-          document.getElementById("healthFramework").textContent =
-            health.framework || "fiber/v3";
-          document.getElementById("healthUptime").textContent = formatDuration(
-            health.uptime_seconds,
-          );
-          document.getElementById("healthClients").textContent =
-            health.ws_clients ?? 0;
-          document.getElementById("healthBuffer").textContent = `${
-            health.buffer_items ?? 0
-          } / 100`;
-
-          const sourcePill = document.getElementById("sourcePill");
-          const sourceText = document.getElementById("sourceText");
-          if (health.mqtt_live) {
-            sourcePill.className = "pill online";
-            sourceText.textContent = "Source: Hardware MQTT";
-          } else {
-            sourcePill.className = "pill sim";
-            sourceText.textContent = "Source: Go, JS";
-          }
-        } catch (err) {
-          document.getElementById("healthStatus").textContent = "DEGRADED";
-          document.getElementById("healthStatus").style.color = "var(--danger)";
-        }
-      }
-
       // ==========================================
       // NAVIGASI HALAMAN
       // ==========================================
+
       const pageInfo = {
         monitor: {
-          title: "Live Telemetry",
-          description: "Data Realtime.",
+          title: "Monitoring Angka",
+          description:
+            "Pantau suhu, kelembapan, dan tekanan udara terkini dari sensor BME280.",
         },
+
         chart: {
-          title: "Time-Series Charts",
-          description: "Grafik dari history dan realtime.",
+          title: "Grafik Monitoring",
+          description:
+            "Lihat perubahan temperatur, kelembapan, dan tekanan udara berdasarkan waktu.",
         },
+
         history: {
-          title: "Ring Buffer Logs",
-          description: "data realtime, dan history.",
+          title: "Riwayat Data",
+          description: "Lihat catatan pembacaan BME280 dari database.",
         },
-        architecture: {
-          title: "SRE Architecture",
-          description: "Desain arsitektur yang digunakan.",
-        },
+
         export: {
-          title: "Export Snapshot",
-          description: "Unduh data ke Excel.",
+          title: "Download Excel",
+          description: "Unduh riwayat pembacaan sensor BME280.",
         },
       };
 
@@ -1291,28 +1728,38 @@
         button.addEventListener("click", () => {
           const target = button.dataset.page;
 
-          document
-            .querySelectorAll(".nav-item")
-            .forEach((item) => item.classList.remove("active"));
-          document
-            .querySelectorAll(".page")
-            .forEach((page) => page.classList.remove("active"));
+          document.querySelectorAll(".nav-item").forEach((item) => {
+            item.classList.remove("active");
+          });
+
+          document.querySelectorAll(".page").forEach((page) => {
+            page.classList.remove("active");
+          });
 
           button.classList.add("active");
+
           document.getElementById(target).classList.add("active");
+
           document.getElementById("pageTitle").textContent =
             pageInfo[target].title;
+
           document.getElementById("pageDescription").textContent =
             pageInfo[target].description;
 
-          if (target === "chart") renderAllCharts();
-          if (target === "history") renderHistory();
+          if (target === "chart") {
+            renderAllCharts();
+          }
+
+          if (target === "history") {
+            renderHistory();
+          }
         });
       });
 
       // ==========================================
-      // UPDATE TELEMETRY & CHARTS
+      // MONITORING ANGKA
       // ==========================================
+
       function updateMonitoring(data) {
         document.getElementById("tempValue").textContent =
           data.temperatur.toFixed(2);
@@ -1331,17 +1778,36 @@
           RANGE.tempMin,
           RANGE.tempMax,
         )}%`;
+
         document.getElementById("humGauge").style.width = `${clampPercent(
           data.kelembapan,
           RANGE.humMin,
           RANGE.humMax,
         )}%`;
+
         document.getElementById("pressGauge").style.width = `${clampPercent(
           data.tekananUdara,
           RANGE.pressMin,
           RANGE.pressMax,
         )}%`;
       }
+
+      async function loadLatest() {
+        try {
+          const payload = await fetchJSON(API.latest);
+          const data = unwrapItem(payload);
+
+          if (data) {
+            updateMonitoring(data);
+          }
+        } catch (error) {
+          console.error("Gagal mengambil data terbaru:", error);
+        }
+      }
+
+      // ==========================================
+      // GRAFIK SVG (TEMPERATUR, KELEMBAPAN, TEKANAN)
+      // ==========================================
 
       function renderSingleChart({
         containerId,
@@ -1351,23 +1817,28 @@
         labelName,
       }) {
         const container = document.getElementById(containerId);
+
         const data = [...historyData]
           .sort((a, b) => new Date(a.dataDibuat) - new Date(b.dataDibuat))
           .slice(-30);
 
         if (data.length === 0) {
-          container.innerHTML = `<div class="chart-empty">Belum ada sampel ${escapeHTML(
-            labelName,
-          )}.</div>`;
+          container.innerHTML = `
+            <div class="chart-empty">
+              Belum ada data ${escapeHTML(labelName)} untuk ditampilkan.
+            </div>
+          `;
           return;
         }
 
         const width = 900;
-        const height = 240;
-        const left = 60;
-        const right = 24;
-        const top = 16;
-        const bottom = 42;
+        const height = 250;
+
+        const left = 62;
+        const right = 25;
+        const top = 18;
+        const bottom = 45;
+
         const chartWidth = width - left - right;
         const chartHeight = height - top - bottom;
 
@@ -1376,83 +1847,147 @@
         const rawMax = Math.max(...values);
         const spread = rawMax - rawMin;
         const margin = spread === 0 ? 1 : spread * 0.2;
+
         const minVal = rawMin - margin;
         const maxVal = rawMax + margin;
 
-        const xPos = (i) =>
-          data.length === 1
-            ? left + chartWidth / 2
-            : left + (i / (data.length - 1)) * chartWidth;
-        const yPos = (val) =>
-          top +
-          chartHeight -
-          ((val - minVal) / (maxVal - minVal)) * chartHeight;
+        function xPosition(index) {
+          if (data.length === 1) {
+            return left + chartWidth / 2;
+          }
+          return left + (index / (data.length - 1)) * chartWidth;
+        }
 
-        const points = data.map((item, idx) => ({
-          x: xPos(idx),
-          y: yPos(item[field]),
+        function yPosition(value) {
+          return (
+            top +
+            chartHeight -
+            ((value - minVal) / (maxVal - minVal)) * chartHeight
+          );
+        }
+
+        const points = data.map((item, index) => ({
+          x: xPosition(index),
+          y: yPosition(item[field]),
+          val: item[field],
           time: item.dataDibuat,
         }));
 
         const linePath = points
-          .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`)
+          .map(
+            (point, index) =>
+              `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`,
+          )
           .join(" ");
-        const areaPath = `${linePath} L ${
-          points[points.length - 1].x
-        } ${top + chartHeight} L ${points[0].x} ${top + chartHeight} Z`;
+
+        const areaPath = `
+          ${linePath}
+          L ${points[points.length - 1].x} ${top + chartHeight}
+          L ${points[0].x} ${top + chartHeight}
+          Z
+        `;
 
         let gridLines = "";
         const decimals = maxVal - minVal < 10 ? 1 : 0;
+
         for (let i = 0; i <= 4; i++) {
-          const val = minVal + ((maxVal - minVal) / 4) * i;
-          const y = yPos(val);
+          const value = minVal + ((maxVal - minVal) / 4) * i;
+          const y = yPosition(value);
+
           gridLines += `
-            <line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" stroke="#1f2937" stroke-width="1" />
-            <text x="${left - 10}" y="${y + 4}" text-anchor="end" fill="#8b949e" font-size="11" font-family="monospace">${val.toFixed(
-              decimals,
-            )}</text>
+            <line
+              x1="${left}"
+              y1="${y}"
+              x2="${width - right}"
+              y2="${y}"
+              stroke="#e8eeec"
+              stroke-width="1"
+            />
+            <text
+              x="${left - 12}"
+              y="${y + 4}"
+              text-anchor="end"
+              fill="#849493"
+              font-size="11"
+            >
+              ${value.toFixed(decimals)}
+            </text>
           `;
         }
 
         let timeLabels = "";
         const labelCount = Math.min(5, points.length);
+
         for (let i = 0; i < labelCount; i++) {
-          const idx =
+          const index =
             labelCount === 1
               ? 0
               : Math.round((i / (labelCount - 1)) * (points.length - 1));
-          const p = points[idx];
-          const d = new Date(p.time);
-          const lbl = Number.isNaN(d.getTime())
+
+          const point = points[index];
+          const date = new Date(point.time);
+
+          const label = Number.isNaN(date.getTime())
             ? ""
-            : d.toLocaleTimeString("id-ID", {
+            : date.toLocaleTimeString("id-ID", {
                 hour: "2-digit",
                 minute: "2-digit",
                 second: "2-digit",
               });
-          timeLabels += `<text x="${p.x}" y="${
-            height - 12
-          }" text-anchor="middle" fill="#8b949e" font-size="11" font-family="monospace">${lbl}</text>`;
+
+          timeLabels += `
+            <text
+              x="${point.x}"
+              y="${height - 14}"
+              text-anchor="middle"
+              fill="#849493"
+              font-size="11"
+            >
+              ${label}
+            </text>
+          `;
         }
 
         const circles = points
           .map(
-            (p) =>
-              `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${color}" stroke="#121821" stroke-width="2" />`,
+            (point) => `
+              <circle
+                cx="${point.x}"
+                cy="${point.y}"
+                r="4"
+                fill="${color}"
+                stroke="white"
+                stroke-width="2"
+              />
+            `,
           )
           .join("");
 
         container.innerHTML = `
-          <svg viewBox="0 0 ${width} ${height}">
+          <svg viewBox="0 0 ${width} ${height}"
+               role="img"
+               aria-label="Grafik ${escapeHTML(labelName)}">
+
             <defs>
               <linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="${color}" stop-opacity="0.28" />
+                <stop offset="0%" stop-color="${color}" stop-opacity="0.22" />
                 <stop offset="100%" stop-color="${color}" stop-opacity="0.01" />
               </linearGradient>
             </defs>
+
             ${gridLines}
+
             <path d="${areaPath}" fill="url(#${gradientId})" />
-            <path d="${linePath}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+
+            <path
+              d="${linePath}"
+              fill="none"
+              stroke="${color}"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+
             ${circles}
             ${timeLabels}
           </svg>
@@ -1463,31 +1998,57 @@
         renderSingleChart({
           containerId: "tempChartContainer",
           field: "temperatur",
-          color: "#14b8a6",
+          color: "#237b78",
           gradientId: "tempGrad",
           labelName: "temperatur",
         });
+
         renderSingleChart({
           containerId: "humChartContainer",
           field: "kelembapan",
-          color: "#38bdf8",
+          color: "#0284c7",
           gradientId: "humGrad",
           labelName: "kelembapan",
         });
+
         renderSingleChart({
           containerId: "pressChartContainer",
           field: "tekananUdara",
-          color: "#f59e0b",
+          color: "#d97706",
           gradientId: "pressGrad",
           labelName: "tekanan udara",
         });
       }
 
       // ==========================================
-      // HISTORY & EXPORT
+      // RIWAYAT DATA
       // ==========================================
+
+      async function loadHistory() {
+        try {
+          const payload = await fetchJSON(API.history);
+
+          historyData = unwrapRows(payload);
+          currentPage = 1;
+
+          renderHistory();
+          renderAllCharts();
+        } catch (error) {
+          console.error("Gagal mengambil riwayat:", error);
+
+          document.getElementById("historyBody").innerHTML = `
+            <tr>
+              <td colspan="6" class="empty-row">
+                Gagal mengambil riwayat dari server.
+              </td>
+            </tr>
+          `;
+        }
+      }
+
       function getFilteredHistory() {
         let result = [...historyData];
+
         const start = document.getElementById("historyStart").value;
         const end = document.getElementById("historyEnd").value;
 
@@ -1496,53 +2057,73 @@
             (item) => getLocalDate(item.dataDibuat) >= start,
           );
         }
+
         if (end) {
           result = result.filter(
             (item) => getLocalDate(item.dataDibuat) <= end,
           );
         }
 
-        result.sort((a, b) => new Date(b.dataDibuat) - new Date(a.dataDibuat));
-        const numbered = result.map((item, idx) => ({ ...item, no: idx + 1 }));
+        result.sort(
+          (a, b) =>
+            new Date(b.dataDibuat).getTime() - new Date(a.dataDibuat).getTime(),
+        );
 
-        if (document.getElementById("sortOrder").value === "oldest") {
+        const numbered = result.map((item, idx) => ({
+          ...item,
+          no: idx + 1,
+        }));
+
+        const sort = document.getElementById("sortOrder").value;
+        if (sort === "oldest") {
           numbered.reverse();
         }
+
         return numbered;
       }
 
       function renderHistory() {
         const body = document.getElementById("historyBody");
         const filtered = getFilteredHistory();
+
         const totalPages = Math.max(
           1,
           Math.ceil(filtered.length / ROWS_PER_PAGE),
         );
+
         currentPage = Math.min(currentPage, totalPages);
 
-        const startIdx = (currentPage - 1) * ROWS_PER_PAGE;
-        const pageData = filtered.slice(startIdx, startIdx + ROWS_PER_PAGE);
+        const startIndex = (currentPage - 1) * ROWS_PER_PAGE;
+        const pageData = filtered.slice(startIndex, startIndex + ROWS_PER_PAGE);
 
         if (pageData.length === 0) {
-          body.innerHTML = `<tr><td colspan="6" class="empty-row">Belum ada data di ring buffer.</td></tr>`;
+          body.innerHTML = `
+            <tr>
+              <td colspan="6" class="empty-row">
+                Tidak ada data yang ditemukan.
+              </td>
+            </tr>
+          `;
         } else {
           body.innerHTML = pageData
             .map(
               (item) => `
-              <tr>
-                <td>#${item.id}</td>
-                <td>${escapeHTML(item.device_id)}</td>
-                <td class="temp-cell">${item.temperatur.toFixed(2)}</td>
-                <td class="hum-cell">${item.kelembapan.toFixed(2)}</td>
-                <td class="press-cell">${item.tekananUdara.toFixed(2)}</td>
-                <td>${escapeHTML(formatDateTime(item.dataDibuat))}</td>
-              </tr>`,
+                <tr>
+                  <td>${item.no}</td>
+                  <td>${escapeHTML(item.device_id)}</td>
+                  <td class="temp-cell">${item.temperatur.toFixed(2)}</td>
+                  <td class="hum-cell">${item.kelembapan.toFixed(2)}</td>
+                  <td class="press-cell">${item.tekananUdara.toFixed(2)}</td>
+                  <td>${escapeHTML(formatDateTime(item.dataDibuat))}</td>
+                </tr>
+              `,
             )
             .join("");
         }
 
         document.getElementById("historyInfo").textContent =
-          `Menampilkan ${pageData.length} dari ${filtered.length} buffer items`;
+          `Menampilkan ${pageData.length} dari ${filtered.length} data`;
+
         document.getElementById("previousPage").disabled = currentPage <= 1;
         document.getElementById("nextPage").disabled =
           currentPage >= totalPages;
@@ -1559,6 +2140,7 @@
           document.getElementById("historyStart").value = "";
           document.getElementById("historyEnd").value = "";
           document.getElementById("sortOrder").value = "newest";
+
           currentPage = 1;
           renderHistory();
         });
@@ -1579,19 +2161,26 @@
         const totalPages = Math.ceil(
           getFilteredHistory().length / ROWS_PER_PAGE,
         );
+
         if (currentPage < totalPages) {
           currentPage++;
           renderHistory();
         }
       });
 
+      // ==========================================
+      // DOWNLOAD EXCEL
+      // ==========================================
+
       document.getElementById("exportButton").addEventListener("click", () => {
         if (typeof XLSX === "undefined") {
-          showToast("Library Excel gagal dimuat.");
+          showToast("Library Excel tidak berhasil dimuat.");
           return;
         }
+
         const start = document.getElementById("exportStart").value;
         const end = document.getElementById("exportEnd").value;
+
         let result = [...historyData];
 
         if (start) {
@@ -1599,56 +2188,46 @@
             (item) => getLocalDate(item.dataDibuat) >= start,
           );
         }
+
         if (end) {
           result = result.filter(
             (item) => getLocalDate(item.dataDibuat) <= end,
           );
         }
 
+        result.sort((a, b) => new Date(b.dataDibuat) - new Date(a.dataDibuat));
+
         if (result.length === 0) {
-          showToast("Tidak ada data buffer untuk diunduh.");
+          showToast("Tidak ada data untuk diunduh.");
           return;
         }
 
         const excelData = result.map((item, idx) => ({
           No: idx + 1,
-          "Node ID": item.device_id,
+          "Device ID": item.device_id,
           "Temperatur (°C)": item.temperatur,
           "Kelembapan (%)": item.kelembapan,
           "Tekanan Udara (hPa)": item.tekananUdara,
-          Timestamp: formatDateTime(item.dataDibuat),
+          "Data Dibuat": formatDateTime(item.dataDibuat),
         }));
 
-        const ws = XLSX.utils.json_to_sheet(excelData);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Telemetry Snapshot");
-        XLSX.writeFile(
-          wb,
-          `bme280_telemetry_${new Date().toISOString().slice(0, 10)}.xlsx`,
-        );
-        showToast("Snapshot Excel berhasil diunduh.");
+        const worksheet = XLSX.utils.json_to_sheet(excelData);
+        const workbook = XLSX.utils.book_new();
+
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Riwayat BME280");
+
+        const fileName = `riwayat_bme280_${new Date()
+          .toISOString()
+          .slice(0, 10)}.xlsx`;
+
+        XLSX.writeFile(workbook, fileName);
+
+        showToast("File Excel berhasil dibuat.");
       });
 
       // ==========================================
-      // INIT DATA & WEBSOCKET
+      // WEBSOCKET REALTIME
       // ==========================================
-      async function loadInitialData() {
-        try {
-          const res = await fetch(API.history);
-          if (res.ok) {
-            const payload = await res.json();
-            const rows = Array.isArray(payload.data) ? payload.data : [];
-            historyData = rows.map(normalizeData).filter(Boolean);
-            if (historyData.length > 0) {
-              updateMonitoring(historyData[0]);
-            }
-            renderHistory();
-            renderAllCharts();
-          }
-        } catch (err) {
-          console.error("Gagal memuat initial buffer:", err);
-        }
-      }
 
       function connectWebSocket() {
         if (
@@ -1660,46 +2239,74 @@
         }
 
         const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-        websocket = new WebSocket(
-          `${protocol}//${location.host}${API.websocket}`,
-        );
+        const url = `${protocol}//${location.host}${API.websocket}`;
 
-        websocket.onopen = () => setConnection(true, "WS Connected");
+        websocket = new WebSocket(url);
+
+        websocket.onopen = () => {
+          setConnection(true, "Realtime terhubung");
+        };
 
         websocket.onmessage = (event) => {
           try {
-            const data = normalizeData(JSON.parse(event.data));
-            if (!data) return;
+            const payload = JSON.parse(event.data);
+            const data = normalizeData(payload);
+
+            if (!data) {
+              console.error("[WS] Payload BME280 tidak valid:", payload);
+              return;
+            }
 
             updateMonitoring(data);
 
-            const exists = historyData.some(
-              (item) => String(item.id) === String(data.id),
-            );
+            const exists = historyData.some((item) => {
+              if (item.id !== "-" && data.id !== "-") {
+                return String(item.id) === String(data.id);
+              }
+              return (
+                item.dataDibuat === data.dataDibuat &&
+                item.device_id === data.device_id
+              );
+            });
+
             if (!exists) {
               historyData.unshift(data);
-              if (historyData.length > 100) historyData.pop();
+              if (historyData.length > 100) {
+                historyData.pop();
+              }
             }
 
             renderHistory();
             renderAllCharts();
-          } catch (err) {
-            console.error("WS parse error:", err);
+          } catch (error) {
+            console.error("[WS] Gagal memproses pesan:", error);
           }
         };
 
+        websocket.onerror = (error) => {
+          console.error("WebSocket error:", error);
+        };
+
         websocket.onclose = () => {
-          setConnection(false, "WS Disconnected");
+          setConnection(false, "Realtime terputus");
+
           clearTimeout(reconnectTimer);
-          reconnectTimer = setTimeout(connectWebSocket, 3000);
+          reconnectTimer = setTimeout(() => {
+            connectWebSocket();
+          }, 3000);
         };
       }
 
-      (async function init() {
-        await Promise.all([loadInitialData(), pollHealth()]);
+      // ==========================================
+      // MULAI APLIKASI
+      // ==========================================
+
+      async function initializeDashboard() {
+        await Promise.all([loadLatest(), loadHistory()]);
         connectWebSocket();
-        setInterval(pollHealth, 5000);
-      })();
+      }
+
+      initializeDashboard();
     </script>
   </body>
 </html>
